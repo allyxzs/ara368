@@ -643,3 +643,205 @@ ao longo da curva, como conferido em Python)."
   (ara368--checa "exato sitio L=2" (equal (ara368-exato-sitio 2) '(7 . 16)))
   (ara368--checa "exato sitio L=3" (equal (ara368-exato-sitio 3) '(197 . 512)))
   (ara368--checa "exato ligacao L=2" (equal (ara368-exato-ligacao 2) '(12 16 4)))
+  (ara368--checa "exato ligacao L=3" (equal (ara368-exato-ligacao 3) '(2752 4096 12)))
+  (ara368--checa "exato sitio L=2 prob"
+                 (ara368--perto (/ 7.0 16) 0.4375 1e-12))
+  ;; extremos p=0 e p=1
+  (ara368--checa "sitio p=0 nunca" (= 0 (ara368-sitio-travessia 10 0.0 50 7)))
+  (ara368--checa "sitio p=1 sempre" (= 50 (ara368-sitio-travessia 10 1.0 50 7)))
+  (ara368--checa "ligacao p=0 nunca" (= 0 (ara368-ligacao-travessia 10 0.0 50 7)))
+  (ara368--checa "ligacao p=1 sempre" (= 50 (ara368-ligacao-travessia 10 1.0 50 7)))
+  ;; grade da demo (semente 371, conferida em Python)
+  (let ((g (ara368-grade-texto 20 0.59 371)))
+    (ara368--checa "grade ocupados 235" (= 235 (nth 1 g)))
+    (ara368--checa "grade percola" (nth 2 g))
+    (ara368--checa "grade massa percolante 193" (= 193 (nth 3 g)))
+    (ara368--checa "grade clusters 12" (= 12 (nth 4 g)))
+    (ara368--checa "grade maior 193" (= 193 (nth 5 g)))
+    (ara368--checa "grade 20 linhas"
+                   (= 20 (length (split-string (nth 0 g) "\n")))))
+  (let ((g (ara368-grade-texto 24 0.59 371)))
+    (ara368--checa "grade24 ocupados 338" (= 338 (nth 1 g)))
+    (ara368--checa "grade24 clusters 15" (= 15 (nth 4 g)))
+    (ara368--checa "grade24 maior 317" (= 317 (nth 5 g))))
+  ;; determinismo: mesma semente, mesma grade
+  (ara368--checa "grade determinística"
+                 (equal (nth 0 (ara368-grade-texto 12 0.59 5))
+                        (nth 0 (ara368-grade-texto 12 0.59 5))))
+  ;; travessia Monte Carlo, L=16, 200 tentativas, sementes fixas
+  (ara368--checa "trav sitio p=0,50" (= 11 (ara368-sitio-travessia 16 0.50 200 368001)))
+  (ara368--checa "trav sitio p=0,55" (= 48 (ara368-sitio-travessia 16 0.55 200 368001)))
+  (ara368--checa "trav sitio p=0,59" (= 105 (ara368-sitio-travessia 16 0.59 200 368001)))
+  (ara368--checa "trav sitio p=pc" (= 109 (ara368-sitio-travessia 16 0.592746 200 368001)))
+  (ara368--checa "trav sitio p=0,65" (= 167 (ara368-sitio-travessia 16 0.65 200 368001)))
+  (ara368--checa "trav ligacao p=0,45" (= 39 (ara368-ligacao-travessia 16 0.45 200 368002)))
+  (ara368--checa "trav ligacao p=0,50" (= 110 (ara368-ligacao-travessia 16 0.50 200 368002)))
+  (ara368--checa "trav ligacao p=0,55" (= 175 (ara368-ligacao-travessia 16 0.55 200 368002)))
+  ;; monotonicidade grosseira da curva de sítios
+  (ara368--checa "travessia cresce com p"
+                 (< (ara368-sitio-travessia 16 0.50 200 368001)
+                    (ara368-sitio-travessia 16 0.65 200 368001)))
+  ;; curva do gráfico (fluxo contínuo, conferida em Python)
+  (let ((curva (ara368-curva)))
+    (ara368--checa "curva 11 pontos" (= 11 (length curva)))
+    (ara368--checa "curva sitio p=0,30 zero"
+                   (= 0.0 (nth 1 (nth 0 curva))))
+    (ara368--checa "curva sitio p=0,50"
+                   (ara368--perto (nth 1 (nth 4 curva)) 0.060 1e-9))
+    (ara368--checa "curva sitio p=0,60"
+                   (ara368--perto (nth 1 (nth 6 curva)) 0.625 1e-9))
+    (ara368--checa "curva sitio p=0,80 um"
+                   (= 1.0 (nth 1 (nth 10 curva))))
+    (ara368--checa "curva ligacao p=0,50"
+                   (ara368--perto (nth 2 (nth 4 curva)) 0.595 1e-9))
+    (ara368--checa "curva ligacao p=0,65 um"
+                   (= 1.0 (nth 2 (nth 7 curva))))
+    (let ((ok t) (ant -1.0))
+      (dolist (pt curva)
+        (when (< (nth 1 pt) ant) (setq ok nil))
+        (setq ant (nth 1 pt)))
+      (ara368--checa "curva sitio monótona" ok)))
+  ;; massa do maior cluster e escala
+  (ara368--checa "massa media L=16 semente 999"
+                 (ara368--perto (ara368-massa-media-maior
+                                 16 ara368-pc-sitio-quadrada 100 999)
+                                104.55 0.01))
+  (ara368--checa "dimensao fractal 91/48"
+                 (ara368--perto ara368-dim-fractal 1.895833 1e-6))
+  (ara368--checa "16^(91/48)"
+                 (ara368--perto (expt 16.0 ara368-dim-fractal) 191.78 0.05))
+  ;; constantes clássicas
+  (ara368--checa "pc ligacao quadrada 1/2"
+                 (= 0.5 ara368-pc-ligacao-quadrada))
+  (ara368--checa "pc sitio quadrada"
+                 (ara368--perto ara368-pc-sitio-quadrada 0.592746 1e-6))
+  (ara368--checa "pc ligacao favo"
+                 (ara368--perto (ara368-pc-ligacao-favo) 0.652704 1e-6))
+  (ara368--checa "beta 5/36" (ara368--perto (/ 5.0 36) 0.138889 1e-6))
+  (ara368--checa "gama 43/18" (ara368--perto (/ 43.0 18) 2.388889 1e-6))
+  (ara368--checa "nu 4/3" (ara368--perto (/ 4.0 3) 1.333333 1e-6))
+  (ara368--checa "tau 187/91" (ara368--perto (/ 187.0 91) 2.054945 1e-6))
+  ;; formatação pt-BR
+  (ara368--checa "fmt virgula" (equal (ara368-fmt 0.592746 6) "0,592746"))
+  (ara368--checa "fmt inteiro" (equal (ara368-fmt 2.0 2) "2,00"))
+  (ara368--checa "fmt ponto json"
+                 (equal (ara368-fmt-ponto 0.5 3) "0.500"))
+  ;; clusters: soma dos tamanhos = ocupados
+  (ara368-lcg-semente 123)
+  (let* ((g (ara368-sitio-grade 14 0.6))
+         (stats (ara368-clusters 14 (nth 0 g) (nth 1 g)))
+         (soma 0) (ocupados 0) (i 0))
+    (dolist (s (nth 2 stats)) (setq soma (+ soma s)))
+    (while (< i 196)
+      (when (aref (nth 0 g) i) (setq ocupados (1+ ocupados)))
+      (setq i (1+ i)))
+    (ara368--checa "soma clusters = ocupados" (= soma ocupados))
+    (ara368--checa "maior <= ocupados" (<= (nth 1 stats) ocupados)))
+  ;; p=1: um único cluster com todos os sítios
+  (ara368-lcg-semente 9)
+  (let* ((g (ara368-sitio-grade 8 1.0))
+         (stats (ara368-clusters 8 (nth 0 g) (nth 1 g))))
+    (ara368--checa "p=1 um cluster" (= 1 (nth 0 stats)))
+    (ara368--checa "p=1 maior 64" (= 64 (nth 1 stats)))
+    (ara368--checa "p=1 percola" (nth 2 g)))
+  ;; p=0: nenhum cluster
+  (ara368-lcg-semente 9)
+  (let* ((g (ara368-sitio-grade 8 0.0))
+         (stats (ara368-clusters 8 (nth 0 g) (nth 1 g))))
+    (ara368--checa "p=0 zero clusters" (= 0 (nth 0 stats)))
+    (ara368--checa "p=0 nao percola" (not (nth 2 g))))
+  ;; ligações: contagem de arestas L=16 -> 2*16*15 = 480
+  (ara368-lcg-semente 3)
+  (let ((r (ara368-ligacao-uma 16 1.0)))
+    (ara368--checa "ligacao total arestas 480" (= 480 (nth 2 r)))
+    (ara368--checa "ligacao p=1 todas abertas" (= 480 (nth 1 r))))
+  ;; página e gráfico contêm a identidade
+  (ara368--checa "pagina tem modeline"
+                 (string-match-p "modeline" (ara368-pagina-html)))
+  (ara368--checa "pagina tem slogan"
+                 (string-match-p "Quando o caminho aparece"
+                                 (ara368-pagina-html)))
+  (let ((svg (ara368-grafico-svg)))
+    (ara368--checa "svg comeca com xml"
+                   (string-prefix-p "<?xml" svg))
+    (ara368--checa "svg termina com newline"
+                   (string-suffix-p "</svg>\n" svg))
+    (ara368--checa "svg tem pc ligacao"
+                   (string-match-p "p_c ligação = 1/2" svg)))
+  (princ (format "testes internos: %d/%d passaram\n"
+                 (- ara368--testes-total ara368--testes-falhas)
+                 ara368--testes-total))
+  (when (> ara368--testes-falhas 0) (kill-emacs 1)))
+
+;;; ---------- entrada ----------
+
+(defun ara368-ajuda ()
+  (princ "ARA 368 — Teoria da percolação (\"Quando o caminho aparece\")\n")
+  (princ "Uso: ./bin/ara368 <comando> [argumentos]\n\n")
+  (princ "  demo                          demonstração completa determinística\n")
+  (princ "  grade [L] [p] [semente]       grade de sítios em texto (20 0.59 371)\n")
+  (princ "  sitio [L] [p] [tent] [sem]    travessia de sítios (16 0.592746 200 368001)\n")
+  (princ "  ligacao [L] [p] [tent] [sem]  travessia de ligações (16 0.5 200 368002)\n")
+  (princ "  exato [L]                     enumeração exata em p=1/2 (2 ou 3)\n")
+  (princ "  pc                            limiares críticos clássicos\n")
+  (princ "  escala                        massa do maior cluster ~ L^(91/48)\n")
+  (princ "  curva                         curva de travessia (dados do gráfico)\n")
+  (princ "  grafico                       SVG da curva (stdout)\n")
+  (princ "  pagina                        HTML da interface web (stdout)\n")
+  (princ "  serve [--port 3680]           interface web em 127.0.0.1:3680\n")
+  (princ "  test                          testes internos\n")
+  (princ "  --version                     versão\n"))
+
+(defun ara368--num (args idx padrao)
+  (if (nth idx args) (string-to-number (nth idx args)) padrao))
+
+(defun ara368-main ()
+  (let* ((args (if (equal (car command-line-args-left) "--")
+                   (cdr command-line-args-left)
+                 command-line-args-left))
+         (cmd (car args)) (resto (cdr args)))
+    (cond
+     ((member cmd '("--version" "versao" "-V"))
+      (princ (format "ARA 368 %s\n" ara368-versao)))
+     ((equal cmd "demo") (ara368-cmd-demo))
+     ((equal cmd "pc") (ara368-cmd-pc))
+     ((equal cmd "escala") (ara368-cmd-escala))
+     ((equal cmd "grade")
+      (ara368-cmd-grade (floor (ara368--num resto 0 20))
+                        (ara368--num resto 1 0.59)
+                        (floor (ara368--num resto 2 371))))
+     ((equal cmd "sitio")
+      (ara368-cmd-travessia "sitio" (floor (ara368--num resto 0 16))
+                            (ara368--num resto 1 0.592746)
+                            (floor (ara368--num resto 2 200))
+                            (floor (ara368--num resto 3 368001))))
+     ((equal cmd "ligacao")
+      (ara368-cmd-travessia "ligacao" (floor (ara368--num resto 0 16))
+                            (ara368--num resto 1 0.5)
+                            (floor (ara368--num resto 2 200))
+                            (floor (ara368--num resto 3 368002))))
+     ((equal cmd "exato")
+      (ara368-cmd-exato (floor (ara368--num resto 0 3))))
+     ((equal cmd "curva")
+      (princ "p;sitio;ligacao (L=16, 200 tentativas)\n")
+      (dolist (pt (ara368-curva))
+        (princ (format "%s;%s;%s\n" (ara368-fmt (nth 0 pt) 2)
+                       (ara368-fmt (nth 1 pt) 3)
+                       (ara368-fmt (nth 2 pt) 3)))))
+     ((equal cmd "grafico") (princ (ara368-grafico-svg)))
+     ((equal cmd "pagina") (princ (ara368-pagina-html)))
+     ((equal cmd "test") (ara368-cmd-test))
+     ((equal cmd "api")
+      (let ((params nil))
+        (dolist (par (cdr resto))
+          (when (string-match "\\`\\([^=]+\\)=\\(.*\\)\\'" par)
+            (push (cons (match-string 1 par) (match-string 2 par)) params)))
+        (ara368-cmd-api (car resto) params)))
+     ((member cmd '("ajuda" "--help" "-h" nil)) (ara368-ajuda))
+     (t (princ (format "Comando desconhecido: %s\n\n" cmd))
+        (ara368-ajuda)
+        (kill-emacs 1)))))
+
+(ara368-main)
+
+;;; ara368.el ends here
