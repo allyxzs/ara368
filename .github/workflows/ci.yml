@@ -1,0 +1,27 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Instalar Emacs
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y emacs-nox
+      - name: Testes
+        run: |
+          chmod +x bin/ara368
+          make test
+      - name: Versão e demo
+        run: |
+          ./bin/ara368 --version
+          ./bin/ara368 demo
+      - name: grafico.svg determinístico
+        run: |
+          make grafico
+          git diff --exit-code assets/grafico.svg
