@@ -1,0 +1,58 @@
+#!/bin/sh
+# Lançador do ARA 368 — Teoria da percolação em Emacs Lisp.
+# Acha o Emacs em $EMACS, ~/emacs-ara368 (extração local dos .debs,
+# sem instalação global) ou no PATH.  O núcleo é Emacs Lisp em modo
+# batch (src/ara368.el); como o Emacs batch não tem servidor HTTP
+# sem pacotes externos, `serve' usa o despachante mínimo em
+# src/web.py, que só entrega página/JSON calculados pelo núcleo.
+DIR=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+export ARA368_HOME="$DIR"
+
+if [ "$1" = "serve" ]; then
+  shift
+  PORTA=3680
+  if [ "$1" = "--port" ] && [ -n "$2" ]; then PORTA="$2";
+  elif [ -n "$1" ]; then echo "Uso: ./bin/ara368 serve [--port 3680]" >&2; exit 1; fi
+  exec python3 "$DIR/src/web.py" "$PORTA"
+fi
+
+EMACS_BIN=""
+EMACS_EXTRA=""
+# candidatos a home: $HOME e dois níveis acima do projeto
+for h in ${HOME:-} "$(CDPATH= cd -- "$DIR/../.." && pwd)"; do
+  if [ -z "$EMACS_BIN" ] && [ -n "$h" ] && [ -x "$h/emacs-ara368/usr/bin/emacs-nox" ]; then
+    EMACS_BIN="$h/emacs-ara368/usr/bin/emacs-nox"
+    LD_LIBRARY_PATH="$h/emacs-ara368/usr/lib/x86_64-linux-gnu${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+    export LD_LIBRARY_PATH
+    for d in "$h"/emacs-ara368/usr/share/emacs/[0-9]*/; do
+      EMACSDATA="${d}etc"
+      EMACSLOADPATH="${d}lisp"
+      export EMACSDATA EMACSLOADPATH
+    done
+    # dump pré-compilado: sem ele o batch relê toda a biblioteca Lisp
+    for pdmp in "$h"/emacs-ara368/usr/libexec/emacs/*/*/emacs-*.pdmp; do
+      if [ -f "$pdmp" ]; then EMACS_EXTRA="--dump-file $pdmp"; fi
+    done
+  fi
+done
+if [ -n "${EMACS:-}" ] && [ -x "$EMACS" ]; then
+  EMACS_BIN="$EMACS"
+  EMACS_EXTRA=""
+fi
+if [ -z "$EMACS_BIN" ] && command -v emacs >/dev/null 2>&1; then
+  EMACS_BIN=$(command -v emacs)
+fi
+if [ -z "$EMACS_BIN" ] && command -v emacs-nox >/dev/null 2>&1; then
+  EMACS_BIN=$(command -v emacs-nox)
+fi
+if [ -z "$EMACS_BIN" ] && [ -x /usr/bin/emacs ]; then
+  EMACS_BIN=/usr/bin/emacs
+fi
+if [ -z "$EMACS_BIN" ]; then
+  echo "Erro: Emacs não encontrado (procurei \$EMACS, ~/emacs-ara368 e PATH)." >&2
+  echo "Instale com: sudo apt-get install -y emacs-nox" >&2
+  exit 1
+fi
+
+# shellcheck disable=SC2086
+exec "$EMACS_BIN" --batch -Q $EMACS_EXTRA -l "$DIR/src/ara368.el" -- "$@"
