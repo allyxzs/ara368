@@ -428,3 +428,218 @@ ao longo da curva, como conferido em Python)."
    "<p>API JSON: <a href=\"/api/resumo\">/api/resumo</a> · "
    "<a href=\"/api/grade?l=24&amp;p=0.59&amp;semente=371\">/api/grade</a> · "
    "<a href=\"/api/travessia?tipo=sitio&amp;l=16&amp;p=0.592746&amp;tentativas=200&amp;semente=368001\">/api/travessia</a></p>\n"
+   "</div>\n"
+   "<div class=\"modeline\">-UUU:----F1&nbsp;&nbsp;*ara368*&nbsp;&nbsp;&nbsp;All&nbsp;&nbsp;&nbsp;(Percolação)&nbsp;&nbsp;p<sub>c</sub> sítio 0,5927&nbsp;&nbsp;p<sub>c</sub> ligação 1/2&nbsp;&nbsp;--</div>\n"
+   "<script>\n"
+   "function mostrarGrade(){\n"
+   "  var l=document.getElementById('l').value, p=document.getElementById('p').value, s=document.getElementById('semente').value;\n"
+   "  fetch('/api/grade?l='+l+'&p='+p+'&semente='+s).then(function(r){return r.json();}).then(function(d){\n"
+   "    if(d.erro){document.getElementById('eco').textContent='erro: '+d.erro;return;}\n"
+   "    document.getElementById('grade').textContent=d.grade.join('\\n');\n"
+   "    document.getElementById('eco').textContent='ocupados '+d.ocupados+'/'+(d.l*d.l)+' · clusters '+d.clusters+' · maior '+d.maior_cluster+' · '+(d.percola?('PERCOLA — cluster percolante com '+d.massa_percolante+' sítios'):'não percola');\n"
+   "  });\n"
+   "}\n"
+   "function mostrarTravessia(){\n"
+   "  var t=document.getElementById('tipo').value, l=document.getElementById('l2').value, p=document.getElementById('p2').value, n=document.getElementById('tent').value;\n"
+   "  document.getElementById('eco2').textContent='calculando…';\n"
+   "  fetch('/api/travessia?tipo='+t+'&l='+l+'&p='+p+'&tentativas='+n+'&semente=368001').then(function(r){return r.json();}).then(function(d){\n"
+   "    if(d.erro){document.getElementById('eco2').textContent='erro: '+d.erro;return;}\n"
+   "    document.getElementById('eco2').textContent=d.tipo+' L='+d.l+' p='+d.p+': travessia '+d.travessias+'/'+d.tentativas+' = '+d.probabilidade;\n"
+   "  });\n"
+   "}\n"
+   "document.getElementById('rodar').addEventListener('click',mostrarGrade);\n"
+   "document.getElementById('rodar2').addEventListener('click',mostrarTravessia);\n"
+   "mostrarGrade();\n"
+   "</script>\n</body>\n</html>\n"))
+
+;;; ---------- comandos de texto ----------
+
+(defun ara368--linha () (princ (concat (make-string 64 ?-) "\n")))
+
+(defun ara368-cmd-pc ()
+  (princ "Limiares críticos de percolação (p_c)\n")
+  (ara368--linha)
+  (princ "rede quadrada, ligações : 1/2 = 0,500000  (exato, Kesten 1980)\n")
+  (princ (format "rede quadrada, sítios   : %s  (numérico)\n"
+                 (ara368-fmt ara368-pc-sitio-quadrada 6)))
+  (princ "rede triangular, sítios : 1/2 = 0,500000  (exato)\n")
+  (princ (format "rede favo de mel, lig.  : 1 - 2*sen(pi/18) = %s  (exato)\n"
+                 (ara368-fmt (ara368-pc-ligacao-favo) 6)))
+  (princ (format "dimensão fractal (2D)   : 91/48 = %s\n"
+                 (ara368-fmt ara368-dim-fractal 6)))
+  (princ "expoentes 2D: nu = 4/3, beta = 5/36, gama = 43/18, tau = 187/91\n"))
+
+(defun ara368-cmd-exato (l)
+  (let ((s (ara368-exato-sitio l)))
+    (princ (format "sítios   L=%d, p=1/2: %d/%d configurações percolam = %s\n"
+                   l (car s) (cdr s)
+                   (ara368-fmt (/ (float (car s)) (cdr s)) 6))))
+  (let ((b (ara368-exato-ligacao l)))
+    (princ (format "ligações L=%d, p=1/2: %d/%d configurações percolam = %s (%d arestas)\n"
+                   l (nth 0 b) (nth 1 b)
+                   (ara368-fmt (/ (float (nth 0 b)) (nth 1 b)) 6)
+                   (nth 2 b)))))
+
+(defun ara368-cmd-grade (l p semente)
+  (let ((g (ara368-grade-texto l p semente)))
+    (princ (format "grade de sítios L=%d, p=%s, semente %d\n"
+                   l (ara368-fmt p 4) semente))
+    (princ (concat (nth 0 g) "\n"))
+    (princ (format "ocupados %d/%d · clusters %d · maior cluster %d · %s\n"
+                   (nth 1 g) (* l l) (nth 4 g) (nth 5 g)
+                   (if (nth 2 g)
+                       (format "PERCOLA (cluster percolante: %d sítios)"
+                               (nth 3 g))
+                     "não percola")))))
+
+(defun ara368-cmd-travessia (tipo l p tentativas semente)
+  (let ((conta (if (equal tipo "ligacao")
+                   (ara368-ligacao-travessia l p tentativas semente)
+                 (ara368-sitio-travessia l p tentativas semente))))
+    (princ (format "%s L=%d, p=%s: travessia %d/%d = %s (semente %d)\n"
+                   (if (equal tipo "ligacao") "ligações" "sítios")
+                   l (ara368-fmt p 6) conta tentativas
+                   (ara368-fmt (/ (float conta) tentativas) 3) semente))))
+
+(defun ara368-cmd-escala ()
+  (princ "Massa média do maior cluster de sítios em p_c ≈ 0,592746\n")
+  (princ "(100 grades por L, semente 368003; teoria: massa ~ L^(91/48))\n")
+  (ara368-lcg-semente 368003)
+  (dolist (l '(8 16 32 64))
+    (let ((soma 0) (k 0))
+      (while (< k 100)
+        (let ((g (ara368-sitio-grade l ara368-pc-sitio-quadrada)))
+          (setq soma (+ soma (nth 1 (ara368-clusters
+                                     l (nth 0 g) (nth 1 g))))))
+        (setq k (1+ k)))
+      (let ((media (/ soma 100.0)) (teoria (expt (float l) ara368-dim-fractal)))
+        (princ (format "L=%-3d massa média %9s   L^(91/48) = %9s   razão %s\n"
+                       l (ara368-fmt media 2) (ara368-fmt teoria 2)
+                       (ara368-fmt (/ media teoria) 4)))))))
+
+(defun ara368-cmd-demo ()
+  (princ "ARA 368 — Teoria da percolação\n")
+  (princ "\"Quando o caminho aparece\"\n")
+  (ara368--linha)
+  (ara368-cmd-pc)
+  (ara368--linha)
+  (princ "Enumeração exata em p = 1/2 (todas as configurações):\n")
+  (ara368-cmd-exato 2)
+  (ara368-cmd-exato 3)
+  (ara368--linha)
+  (ara368-cmd-grade 20 0.59 371)
+  (princ "(# cluster percolante, o ocupado, . vazio)\n")
+  (ara368--linha)
+  (princ "Probabilidade de travessia, L=16, 200 tentativas:\n")
+  (dolist (p '(0.50 0.55 0.59 0.592746 0.65))
+    (ara368-cmd-travessia "sitio" 16 p 200 368001))
+  (princ "ligações (p_c = 1/2 exato):\n")
+  (dolist (p '(0.45 0.50 0.55))
+    (ara368-cmd-travessia "ligacao" 16 p 200 368002))
+  (ara368--linha)
+  (ara368-cmd-escala))
+
+;;; ---------- API JSON (para o despachante web) ----------
+
+(defun ara368--json-erro (msg)
+  (princ (format "{\"erro\": \"%s\"}\n" msg))
+  (kill-emacs 2))
+
+(defun ara368--param (params nome padrao)
+  (let ((par (assoc nome params))) (if par (cdr par) padrao)))
+
+(defun ara368--param-num (params nome padrao min max)
+  (let* ((txt (ara368--param params nome nil))
+         (valor (if txt (string-to-number txt) padrao)))
+    (when (and txt (not (string-match-p "\\`[0-9]+\\(\\.[0-9]+\\)?\\'" txt)))
+      (ara368--json-erro (format "parâmetro %s inválido" nome)))
+    (when (or (< valor min) (> valor max))
+      (ara368--json-erro
+       (format "parâmetro %s fora do intervalo [%s, %s]" nome min max)))
+    valor))
+
+(defun ara368-cmd-api (rota params)
+  (cond
+   ((equal rota "/api/resumo")
+    (princ (format (concat "{\"projeto\": \"ARA 368\", \"tema\": \"teoria da percolação\", "
+                           "\"slogan\": \"Quando o caminho aparece\", \"versao\": \"%s\", "
+                           "\"pc_ligacao_quadrada\": 0.5, \"pc_sitio_quadrada\": %s, "
+                           "\"pc_ligacao_favo\": %s, \"dimensao_fractal\": %s}\n")
+                   ara368-versao
+                   (ara368-fmt-ponto ara368-pc-sitio-quadrada 6)
+                   (ara368-fmt-ponto (ara368-pc-ligacao-favo) 6)
+                   (ara368-fmt-ponto ara368-dim-fractal 6))))
+   ((equal rota "/api/grade")
+    (let* ((l (floor (ara368--param-num params "l" 24 2 60)))
+           (p (ara368--param-num params "p" 0.59 0 1))
+           (semente (floor (ara368--param-num params "semente" 371 0 2147483647)))
+           (g (ara368-grade-texto l p semente))
+           (linhas (split-string (nth 0 g) "\n")))
+      (princ (format (concat "{\"l\": %d, \"p\": %s, \"semente\": %d, "
+                             "\"ocupados\": %d, \"clusters\": %d, "
+                             "\"maior_cluster\": %d, \"percola\": %s, "
+                             "\"massa_percolante\": %d, \"grade\": [%s]}\n")
+                     l (ara368-fmt-ponto p 6) semente (nth 1 g) (nth 4 g)
+                     (nth 5 g) (if (nth 2 g) "true" "false") (nth 3 g)
+                     (mapconcat (lambda (s) (format "\"%s\"" s))
+                                linhas ", ")))))
+   ((equal rota "/api/travessia")
+    (let* ((tipo (ara368--param params "tipo" "sitio"))
+           (l (floor (ara368--param-num params "l" 16 2 48)))
+           (p (ara368--param-num params "p" 0.592746 0 1))
+           (tent (floor (ara368--param-num params "tentativas" 200 1 2000)))
+           (semente (floor (ara368--param-num params "semente" 368001 0 2147483647))))
+      (unless (member tipo '("sitio" "ligacao"))
+        (ara368--json-erro "tipo deve ser sitio ou ligacao"))
+      (let ((conta (if (equal tipo "ligacao")
+                       (ara368-ligacao-travessia l p tent semente)
+                     (ara368-sitio-travessia l p tent semente))))
+        (princ (format (concat "{\"tipo\": \"%s\", \"l\": %d, \"p\": %s, "
+                               "\"tentativas\": %d, \"semente\": %d, "
+                               "\"travessias\": %d, \"probabilidade\": %s}\n")
+                       tipo l (ara368-fmt-ponto p 6) tent semente conta
+                       (ara368-fmt-ponto (/ (float conta) tent) 3))))))
+   (t (ara368--json-erro "rota desconhecida"))))
+
+;;; ---------- testes internos ----------
+
+(defvar ara368--testes-total 0)
+(defvar ara368--testes-falhas 0)
+
+(defun ara368--checa (nome condicao)
+  (setq ara368--testes-total (1+ ara368--testes-total))
+  (unless condicao
+    (setq ara368--testes-falhas (1+ ara368--testes-falhas))
+    (princ (format "FALHOU: %s\n" nome))))
+
+(defun ara368--perto (a b tol) (< (abs (- a b)) tol))
+
+(defun ara368-cmd-test ()
+  (setq ara368--testes-total 0 ara368--testes-falhas 0)
+  ;; LCG: primeiros uniformes da semente 1 (conferidos em Python)
+  (ara368-lcg-semente 1)
+  (ara368--checa "lcg u1" (ara368--perto (ara368-lcg-uniforme) 0.513870 1e-6))
+  (ara368--checa "lcg u2" (ara368--perto (ara368-lcg-uniforme) 0.175741 1e-6))
+  (ara368--checa "lcg u3" (ara368--perto (ara368-lcg-uniforme) 0.308652 1e-6))
+  (ara368-lcg-semente 42)
+  (let ((ok t) (k 0))
+    (while (< k 1000)
+      (let ((u (ara368-lcg-uniforme)))
+        (when (or (< u 0.0) (>= u 1.0)) (setq ok nil)))
+      (setq k (1+ k)))
+    (ara368--checa "lcg em [0,1)" ok))
+  ;; union-find básico
+  (let ((uf (ara368-uf-novo 5)))
+    (ara368-uf-union uf 0 1) (ara368-uf-union uf 1 2)
+    (ara368--checa "uf transitivo" (= (ara368-uf-find uf 0)
+                                       (ara368-uf-find uf 2)))
+    (ara368--checa "uf separado" (/= (ara368-uf-find uf 0)
+                                      (ara368-uf-find uf 3)))
+    (ara368-uf-union uf 3 4) (ara368-uf-union uf 2 3)
+    (ara368--checa "uf tudo junto" (= (ara368-uf-find uf 0)
+                                       (ara368-uf-find uf 4))))
+  ;; enumeração exata em p=1/2 (conferida em Python)
+  (ara368--checa "exato sitio L=1" (equal (ara368-exato-sitio 1) '(1 . 2)))
+  (ara368--checa "exato sitio L=2" (equal (ara368-exato-sitio 2) '(7 . 16)))
+  (ara368--checa "exato sitio L=3" (equal (ara368-exato-sitio 3) '(197 . 512)))
+  (ara368--checa "exato ligacao L=2" (equal (ara368-exato-ligacao 2) '(12 16 4)))
