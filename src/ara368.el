@@ -213,7 +213,6 @@
       (let ((c 0))
         (while (< c l)
           (let ((i (+ (* r l) c)))
-
             (when (< c (1- l)) (push (cons i (1+ i)) arestas))
             (when (< r (1- l)) (push (cons i (+ i l)) arestas)))
           (setq c (1+ c))))
